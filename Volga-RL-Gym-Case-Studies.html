@@ -1,0 +1,367 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Volga RL Gym — Case Study Explorer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#0a0e1a; --panel:#111726; --panel2:#0d1322; --line:#26314e;
+    --ink:#e8eef9; --mut:#8b97b1; --inside:#38e1c4; --outside:#8b7bf7;
+    --reward:#f5b748; --gold:#57d98a; --red:#ff6b6b;
+    --chip:#1a2238;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 70% -10%,#16203a 0,var(--bg) 55%);
+       color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+  .wrap{max-width:1120px;margin:0 auto;padding:26px 20px 70px}
+  h1{font-size:25px;margin:0 0 3px;letter-spacing:.2px}
+  .sub{color:var(--mut);margin:0 0 18px;font-size:14px}
+  .sub b{color:var(--inside)}
+  /* tabs */
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--mut);
+       padding:9px 13px;border-radius:11px;cursor:pointer;font-size:13.5px;font-weight:600;transition:.15s;white-space:nowrap}
+  .tab .n{color:var(--ink)}
+  .tab:hover{border-color:#3a4a72;transform:translateY(-1px)}
+  .tab.on{border-color:var(--inside);box-shadow:0 0 0 1px var(--inside) inset;color:var(--ink)}
+  .tab.on .n{color:var(--inside)}
+  /* module header */
+  .mh{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:baseline;margin:6px 0 14px;padding:14px 16px;
+      background:linear-gradient(180deg,#121a2e,#0e1424);border:1px solid var(--line);border-radius:14px}
+  .mh h2{margin:0;font-size:19px}
+  .mh .does{color:var(--mut);font-size:13.5px}
+  .mh .rw{color:var(--reward);font-weight:600;font-size:13.5px}
+  /* view toggle */
+  .views{display:flex;gap:8px;margin:0 0 12px}
+  .vbtn{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--mut);
+        padding:9px 15px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13.5px;transition:.15s}
+  .vbtn .k{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;
+           background:var(--chip);margin-right:7px;font-size:12px}
+  .vbtn.on{color:var(--ink);border-color:var(--outside);box-shadow:0 0 0 1px var(--outside) inset}
+  .vbtn.on .k{background:var(--outside);color:#0a0e1a}
+  /* stage */
+  .stage{background:linear-gradient(180deg,#0e1524,#0b1120);border:1px solid var(--line);border-radius:16px;
+         padding:8px 8px 4px;position:relative;overflow:hidden}
+  .cap{color:var(--mut);font-size:12.5px;padding:8px 12px 2px}
+  .cap b{color:var(--ink)}
+  svg{display:block;width:100%;height:auto}
+  /* svg classes */
+  .bx{fill:#101a2e;stroke:#2b3a5c;stroke-width:1.4}
+  .node.inside .bx{stroke:var(--inside)}
+  .node.outside .bx{stroke:var(--outside)}
+  .node.reward .bx{stroke:var(--reward)}
+  .node.gold   .bx{stroke:var(--gold)}
+  .node.ghost  .bx{stroke:#33415f;stroke-dasharray:4 4;fill:#0c1322}
+  .node{cursor:pointer}
+  .node:hover .bx{filter:drop-shadow(0 0 7px rgba(120,180,255,.45));stroke-width:2}
+  .node.sel .bx{stroke-width:2.4;filter:drop-shadow(0 0 9px rgba(120,200,255,.6))}
+  .bx-t{fill:var(--ink);font-size:12.5px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+  .bx-t.b{font-weight:700;font-size:13px}
+  .bx-t.s{fill:var(--mut);font-size:11px}
+  .ar{stroke:#46557a;stroke-width:1.7;fill:none}
+  .ar.dash{stroke-dasharray:5 5}
+  .ar.cy{stroke:var(--inside)} .ar.vi{stroke:var(--outside)} .ar.am{stroke:var(--reward)} .ar.gd{stroke:var(--gold)}
+  .ar-l{fill:var(--mut);font-size:11px;text-anchor:middle}
+  .ar-l.em{fill:var(--ink);font-weight:600}
+  .frame{fill:none;stroke:#2b3a5c;stroke-width:1.3;stroke-dasharray:3 5;rx:14}
+  .frame-l{fill:var(--mut);font-size:11.5px;font-weight:700;letter-spacing:.5px}
+  .badge rect{rx:9}
+  .badge-add rect{fill:rgba(87,217,138,.16);stroke:var(--gold);stroke-width:1}
+  .badge-reuse rect{fill:rgba(245,183,72,.14);stroke:var(--reward);stroke-width:1}
+  .badge-out rect{fill:rgba(139,123,247,.16);stroke:var(--outside);stroke-width:1}
+  .badge-t{fill:var(--ink);font-size:9.5px;font-weight:700;text-anchor:middle}
+  .pill{fill:#0c1322;stroke:#2b3a5c}
+  .pill-t{fill:var(--mut);font-size:11px}
+  .note{fill:var(--mut);font-size:11px}
+  .big{fill:var(--reward);font-size:12.5px;font-weight:700;text-anchor:middle}
+  /* cards */
+  .cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:14px 0 0}
+  @media(max-width:880px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+  .card h3{margin:0 0 6px;font-size:13px;letter-spacing:.3px;text-transform:uppercase}
+  .card.research{border-left:3px solid var(--gold)} .card.research h3{color:var(--gold)}
+  .card.reason{border-left:3px solid var(--inside)} .card.reason h3{color:var(--inside)}
+  .card.vision{border-left:3px solid var(--outside)} .card.vision h3{color:var(--outside)}
+  .card p{margin:0;font-size:13px;color:#cdd6e8}
+  .cites{margin:9px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+  .cite{font-size:11px;background:var(--chip);border:1px solid var(--line);color:#aeb9d4;
+        padding:3px 8px;border-radius:7px;text-decoration:none}
+  .cite:hover{border-color:var(--gold);color:#fff}
+  /* settings + meta */
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+  @media(max-width:880px){.meta{grid-template-columns:1fr}}
+  .mbox{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:12px 14px}
+  .mbox h3{margin:0 0 8px;font-size:12.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--mut)}
+  .kv{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dashed #1d2740;font-size:12.5px}
+  .kv:last-child{border:0}
+  .kv .k{color:#cdd6e8} .kv .v{color:var(--reward);text-align:right;font-weight:600}
+  .acts{display:flex;flex-wrap:wrap;gap:6px}
+  .act{font-size:11.5px;background:#0e1830;border:1px solid #25406a;color:#9fe9dc;padding:3px 9px;border-radius:7px;font-family:ui-monospace,Menlo,monospace}
+  .fml{margin:8px 0 0;font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#ffd98a;
+       background:#19130a;border:1px solid #3a2c12;border-radius:8px;padding:8px 10px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:10px 2px 0;color:var(--mut);font-size:11.5px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .status{margin:8px 2px 0;min-height:18px;color:var(--inside);font-size:12px}
+  footer{margin:26px 2px 0;color:var(--mut);font-size:12px;border-top:1px solid var(--line);padding-top:12px}
+</style>
+
+<div class="wrap">
+  <h1>Volga RL Gym — Case Study Explorer</h1>
+  <p class="sub">Seven Tier-B modules turned into self-improving training grounds. Pick a module, then flip between
+    <b>① what you change inside Volga</b>, <b>② how an outside agent learns</b>, and <b>③ the combined picture</b>.
+    Every case study is grounded in 2025–26 RL research (cited in each panel).</p>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="mh" id="mh"></div>
+
+  <div class="views">
+    <button class="vbtn on" data-v="0"><span class="k">1</span>App Changes · inside Volga</button>
+    <button class="vbtn" data-v="1"><span class="k">2</span>Agent Learning · outside world</button>
+    <button class="vbtn" data-v="2"><span class="k">3</span>Combo</button>
+  </div>
+
+  <div class="stage">
+    <div class="cap" id="cap"></div>
+    <div id="diagram"></div>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--inside)"></i>Inside / you host</span>
+    <span><i class="dot" style="background:var(--outside)"></i>Outside / agent builder brings</span>
+    <span><i class="dot" style="background:var(--reward)"></i>Reward</span>
+    <span><i class="dot" style="background:var(--gold)"></i>Gold data &nbsp;·&nbsp; <b style="color:var(--gold)">ADD</b>=new &nbsp; <b style="color:var(--reward)">REUSE</b>=existing</span>
+  </div>
+  <div class="status" id="status">Tip: click any block in the diagram to inspect it.</div>
+
+  <div class="meta">
+    <div class="mbox"><h3>Actions the agent can call</h3><div class="acts" id="acts"></div>
+      <div class="fml" id="fml"></div></div>
+    <div class="mbox"><h3>Settings you configure (the knobs)</h3><div id="settings"></div></div>
+  </div>
+
+  <div class="cards">
+    <div class="card research"><h3>🔬 Research</h3><p id="c-res"></p><div class="cites" id="c-cite"></div></div>
+    <div class="card reason"><h3>🧠 Reasoning</h3><p id="c-rea"></p></div>
+    <div class="card vision"><h3>🌙 Vision · the dream</h3><p id="c-vis"></p></div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const M = [
+ {id:"jury", name:"ai-qa / jury", color:"reward",
+  does:"Acts as a juror — reads a candidate answer and scores it.",
+  reward:"agreement with the human gold verdict",
+  goldSource:"human PASS/FAIL/REVIEW verdicts",
+  actions:["readCandidate()","scoreDimensions()","submitVerdict()"],
+  formula:"reward = 1 − |judge_score − human_gold|  +  calibration_bonus",
+  verifier:"reuse", improves:"judge calibration → trustworthy rewards for every other gym",
+  settings:[["jurors","models + count"],["strategy","majority / conservative / composite"],
+            ["thresholds","per-dimension PASS cutoffs"],["similarityThreshold","cross-ASR 0–1"]],
+  research:"LLM-as-judge trained with RL (J1) learns to *reason before scoring*, beating prompt-only judges. Classic Bradley-Terry reward models are poorly calibrated, so 2025 work uses RLVR + verbalized-confidence to align judge scores with real human agreement.",
+  cites:[["J1 (RL judge)","https://arxiv.org/html/2505.10320v3"],["Calibrating autoraters","https://arxiv.org/pdf/2510.00263"],["Reward-modeling survey","https://arxiv.org/html/2602.09305v1"]],
+  reason:"Your jury already aggregates multiple jurors with variance + composite scoring. That makes it the reward function for every gym below — so calibrating it to human gold isn't one gym, it's the foundation under all seven.",
+  vision:"A self-improving QA brain that keeps re-tuning to your house standard. Eventually it grades any deliverable, and you license 'Volga-grade QA' as a verifier other companies plug their own agents into."},
+
+ {id:"transcription", name:"transcription", color:"inside",
+  does:"Listens to an audio file and produces the transcript.",
+  reward:"1 − WER vs gold transcript (jury score as fallback)",
+  goldSource:"providedTranscript + APPROVED reviews",
+  actions:["getAudio()","getDraft()","submitTranscript()"],
+  formula:"reward = α·(1 − WER) + β·juryComposite + formatBonus",
+  verifier:"reuse", improves:"lower WER, better rare-word & long-audio handling",
+  settings:[["metric","WER vs CER"],["normalize","case / punctuation / numbers"],
+            ["language","per-locale"],["α / β","exact-match vs jury weight"],["partial","per-segment credit"]],
+  research:"2025 GRPO-for-ASR uses a WER reward (lower WER → higher reward) plus a format reward; composite variants add CER + model NLL for a denser signal. Reported ~5.3% relative WER gains; Dr. GRPO adds KL constraints for stability.",
+  cites:[["RL for LLM-ASR","https://arxiv.org/pdf/2509.18569"],["CoT+RL target-speaker ASR","https://arxiv.org/pdf/2509.15612"],["Seewo MLC-SLM","https://arxiv.org/pdf/2506.13300"]],
+  reason:"You already store reference text, so the reward is fully verifiable and non-gameable — pure RLVR. Where no reference exists, the jury (#1) grades it. This is your flagship gym because the labels already live in the DB.",
+  vision:"A global pool of speech agents that arrive knowing no Japanese audio and leave fluent — each trained on YOUR gym, each rollout feeding your data flywheel. Volga becomes 'the gym where transcription agents grow up.'"},
+
+ {id:"review", name:"review · segment / speaker editing", color:"inside",
+  does:"Edits raw ASR segments toward the human-approved version.",
+  reward:"similarity to gold + boundary accuracy + speaker accuracy",
+  goldSource:"APPROVED segments + transcriptSpeakers",
+  actions:["splitSegment()","joinSegments()","editText()","setSpeaker()","renameSpeaker()","submit()"],
+  formula:"reward = w₁·boundaryF1 + w₂·(1 − WERseg) + w₃·(1 − DER) − editPenalty",
+  verifier:"reuse", improves:"edit sequencing — when to split, when to stop",
+  settings:[["weights","boundary / text / speaker"],["tolerance","boundary ± ms"],
+            ["speaker","exact vs consistent"],["maxEdits","efficiency pressure"]],
+  research:"This is a multi-turn, tool-using agent task. The field trains these with agentic RL (τ-bench, MUA-RL) using dense per-step rewards (valid edit) plus a sparse final score, on the standardized verifiers/environment format.",
+  cites:[["τ-bench","https://arxiv.org/abs/2406.12045"],["MUA-RL (multi-turn)","https://arxiv.org/pdf/2508.18669"],["verifiers lib","https://github.com/PrimeIntellect-ai/verifiers"]],
+  reason:"Unlike one-shot transcription, this teaches *sequencing* and *when to stop* — the real shape of human QA work. The approved segment set is a ready-made gold target, and every action is already audit-logged for free trajectories.",
+  vision:"Agents that learn your editing taste — where to split, how to label speakers — so the review queue clears itself. The human reviewer shifts from doing the work to approving the agent's work, 10×-ing throughput."},
+
+ {id:"image", name:"image-analysis · caption / detect", color:"inside",
+  does:"Describes an image and/or detects objects in it.",
+  reward:"IoU (detection) + text match (caption)",
+  goldSource:"gold annotations + flag-verified items",
+  actions:["getImage()","submitDescription()","submitDetections()"],
+  formula:"reward = γ·mAP@IoU + δ·captionSim  (caption graded by jury)",
+  verifier:"reuse", improves:"tighter boxes (IoU) + grounded captions",
+  settings:[["IoU","match threshold"],["weights","detection vs description"],
+            ["partial","partial-box credit"],["caption","BLEU vs jury"]],
+  research:"VLM-R1 ports R1-style GRPO to vision with a rule-based IoU reward for open-vocabulary detection; CapRL applies RLVR to captioning, blending bounding-box IoU with semantic alignment when a task needs both detect + explain.",
+  cites:[["CapRL","https://arxiv.org/abs/2509.22647"],["VLRM (VLM as reward)","https://ar5iv.labs.arxiv.org/html/2404.01911"],["RL-in-Vision survey","https://arxiv.org/html/2508.08189v1"]],
+  reason:"Detection is cleanly verifiable via IoU; captioning is subjective, so you route it to the jury as caption-grader — which is exactly why building the judge gym (#1) first pays off everywhere.",
+  vision:"Annotation agents that bootstrap on your gold set and scale your image pipeline to millions of items without a proportional army of human labelers."},
+
+ {id:"pitch", name:"pitch · Japanese accent", color:"inside",
+  does:"Predicts the pitch-accent pattern of a spoken segment.",
+  reward:"sequence match vs reference accent pattern",
+  goldSource:"reference per-mora accent labels",
+  actions:["getSegment()","submitAccentPattern()"],
+  formula:"reward = 1 − editDistance(pred, ref) / len   (per-mora)",
+  verifier:"add", improves:"accurate per-mora accent sequences",
+  settings:[["unit","per-mora vs per-word"],["tolerance","adjacent-mora slack"],["weighting","stress positions"]],
+  research:"A sequence-labeling task scored by edit distance — the cleanest kind of verifiable reward. Audio-domain GRPO (TTS/ASR) shows RL reliably sharpens fine prosodic and acoustic structure when the reward is exact.",
+  cites:[["GRPO for TTS","https://arxiv.org/abs/2509.18798"],["RL for LLM-ASR","https://arxiv.org/pdf/2509.18569"]],
+  reason:"Niche, but perfectly verifiable — and most of the world *cannot* build it because they lack the labeled accent data. That scarcity is your moat: a gym only you can offer.",
+  vision:"The world's only training ground for Japanese-prosody agents. You own the linguistic niche and become the default trainer for any accent or intonation task on Earth."},
+
+ {id:"audioq", name:"audio-quality · classify", color:"inside",
+  does:"Classifies a clip as GOOD / TOO_QUIET / CLIPPING / NOISY.",
+  reward:"classification accuracy / macro-F1 vs labels",
+  goldSource:"AudioQualityStatus labels",
+  actions:["getAudio()","submitLabel()"],
+  formula:"reward = 1 if label == gold else 0   (or class-weighted macro-F1)",
+  verifier:"add", improves:"reliable class calls, fewer missed CLIPPING",
+  settings:[["classWeights","penalize missed CLIPPING"],["mode","single vs multi-label"]],
+  research:"The simplest RLVR shape: a binary, non-gameable reward straight from the label. Ideal first gym to prove the whole reset→step→reward pipeline end-to-end before tackling open-ended outputs.",
+  cites:[["RLVR overview","https://www.digitalocean.com/community/tutorials/reinforcement-learning-environments-rlvr"],["Audio GRPO","https://arxiv.org/abs/2509.18798"]],
+  reason:"The 'hello world' gym. Ship it in days, get the harness working, then reuse the exact same gateway + sandbox for the harder gyms. No ambiguity in the reward means no debugging the reward.",
+  vision:"A gate agent that pre-screens every upload the moment it lands — the smallest gym becomes the always-on quality guardrail for the whole platform."},
+
+ {id:"smartlists", name:"smart-lists · text-to-query", color:"inside",
+  does:"Turns a natural-language spec into a people-filter.",
+  reward:"set-match F1 vs the expected members",
+  goldSource:"NL-spec → expected member set",
+  actions:["listAttributes()","getValues()","previewFilter()","submitFilter(matchMode)"],
+  formula:"reward = F1(returned, expected) − overBroadPenalty + syntaxValid",
+  verifier:"add", improves:"valid, precise filters; less over-broad querying",
+  settings:[["scoring","F1 vs exact-set"],["penalty","over-broad result"],["budget","max preview calls"]],
+  research:"This is text-to-SQL — the most mature verifiable-reward domain. RLVR with execution + partial rewards (schema-linking, syntax validity, n-gram) lets a 32B open model beat GPT-4o on BIRD. You can lift these reward recipes almost verbatim.",
+  cites:[["Reasoning-SQL","https://arxiv.org/html/2503.23157v1"],["Graph-Reward-SQL","https://arxiv.org/abs/2505.12380"],["Reward-SQL","https://arxiv.org/pdf/2505.04671"]],
+  reason:"Your filter (attributes + ALL/ANY) maps 1:1 onto query generation, so the execution-based reward — does the filter return the right people? — is non-gameable and borrows a proven playbook.",
+  vision:"Anyone describes the cohort they need in plain language and an agent builds the exact query. Workforce filtering becomes self-serve, and the same gym generalizes to querying any data in Volga."}
+];
+
+/* ---------- svg helpers ---------- */
+const NS=`<defs>
+  ${["mut","cy","vi","am","gd"].map(c=>`<marker id="ah-${c}" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" class="ar ${c}" style="stroke:none;fill:${({mut:'#46557a',cy:'#38e1c4',vi:'#8b7bf7',am:'#f5b748',gd:'#57d98a'})[c]}"/></marker>`).join("")}
+</defs>`;
+
+function box(x,y,w,h,lines,cls,badge,key){
+  const cx=x+w/2, lh=15, sy=y+h/2-(lines.length-1)*lh/2;
+  const t=lines.map((l,i)=>`<text x="${cx}" y="${sy+i*lh}" class="bx-t ${l.b?'b':''} ${l.s?'s':''}">${l.t}</text>`).join("");
+  const bd=badge?`<g class="badge badge-${badge.c}"><rect x="${x+w-50}" y="${y-9}" width="50" height="18"/><text x="${x+w-25}" y="${y+3}" class="badge-t">${badge.t}</text></g>`:"";
+  return `<g class="node ${cls}" data-k="${key||lines.map(l=>l.t).join(' · ')}"><rect x="${x}" y="${y}" width="${w}" height="${h}" class="bx"/>${t}${bd}</g>`;
+}
+function ar(x1,y1,x2,y2,label,cls,dash,emph){
+  const mx=(x1+x2)/2,my=(y1+y2)/2;
+  const lbl=label?`<text x="${mx}" y="${my-6}" class="ar-l ${emph?'em':''}">${label}</text>`:"";
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="ar ${cls||'mut'} ${dash?'dash':''}" marker-end="url(#ah-${cls||'mut'})"/>${lbl}`;
+}
+function frame(x,y,w,h,label){return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" class="frame"/><text x="${x+14}" y="${y+20}" class="frame-l">${label}</text>`;}
+function wrap(inner){return `<svg viewBox="0 0 960 470" role="img">${NS}${inner}</svg>`;}
+
+/* ---------- diagram 1: inside ---------- */
+function dInside(m){
+  const bdg = m.verifier==="reuse" ? {c:"reuse",t:"REUSE"} : {c:"add",t:"ADD"};
+  let s=frame(14,40,932,300,"VOLGA BACKEND — what you add / change");
+  const y=150,w=150,h=84, xs=[30,214,398,582,766];
+  s+=box(xs[0],y,w,h,[{t:"Task Dataset",b:1},{t:"gold:",s:1},{t:m.goldSource.slice(0,22),s:1}],"gold",{c:"add",t:"ADD"},"Task dataset — pairs of input + hidden gold answer drawn from "+m.goldSource);
+  s+=box(xs[1],y,w,h,[{t:"Env Gateway",b:1},{t:"reset() · step()",s:1}],"inside",{c:"add",t:"ADD"},"Env Gateway — thin NestJS wrapper exposing reset()/step() over HTTP+MCP");
+  s+=box(xs[2],y,w,h,[{t:"Episode Sandbox",b:1},{t:m.actions.length+" actions",s:1}],"inside",{c:"add",t:"ADD"},"Episode Sandbox — a throwaway Prisma copy reset every episode; the agent's actions run here");
+  s+=box(xs[3],y,w,h,[{t:"Verifier",b:1},{t:m.reward.slice(0,24),s:1}],m.verifier==="reuse"?"reward":"reward",bdg,"Verifier — scores the result; "+(m.verifier==="reuse"?"reuses the jury":"a small new scorer"));
+  s+=box(xs[4],y,w,h,[{t:"Reward 0–1",b:1},{t:"+ breakdown",s:1}],"reward",{c:"out",t:"OUT"},"Reward 0–1 plus a per-dimension breakdown returned to the trainer");
+  for(let i=0;i<4;i++) s+=ar(xs[i]+w,y+h/2,xs[i+1],y+h/2,"","cy");
+  s+=`<text x="480" y="300" class="note" text-anchor="middle">Every action is written to the existing audit log → free (observation, action, reward) trajectories.</text>`;
+  s+=box(30,372,408,64,[{t:"Actions",b:1},{t:m.actions.slice(0,3).join("  ·  "),s:1}],"ghost",null,"Actions: "+m.actions.join(", "));
+  s+=box(522,372,408,64,[{t:"Reward formula",b:1},{t:m.formula.length>52?m.formula.slice(0,52)+"…":m.formula,s:1}],"ghost",null,m.formula);
+  return wrap(s);
+}
+
+/* ---------- diagram 2: outside ---------- */
+function dOutside(m){
+  let s=frame(14,40,932,328,"OUTSIDE WORLD — brought by the agent builder (their model, their trainer)");
+  s+=box(60,118,182,80,[{t:"Policy LLM",b:1},{t:"the agent being trained",s:1}],"outside",null,"Policy LLM — the model the outsider is training");
+  s+=box(718,118,182,80,[{t:"Volga Env API",b:1},{t:"reset() · step()",s:1}],"inside",null,"Volga Env API — your hosted environment; same contract for everyone");
+  s+=box(718,262,182,72,[{t:"G rollouts",b:1},{t:"sample G = 16",s:1}],"outside",null,"Sample a group of G trajectories on the same task");
+  s+=box(438,262,182,72,[{t:"Advantage",b:1},{t:"rᵢ − mean(r)",s:1}],"outside",null,"Advantage — how much better than the group average each rollout did");
+  s+=box(160,262,182,72,[{t:"GRPO / PPO",b:1},{t:"weight update",s:1}],"outside",null,"GRPO/PPO — push weights toward high-reward action sequences");
+  s+=ar(242,150,718,150,"actions / tool calls  →","vi",0,1);
+  s+=ar(809,198,809,262,"obs + reward  ↓","cy",0,1);
+  s+=ar(718,298,620,298,"","vi");
+  s+=ar(438,298,342,298,"","vi");
+  s+=ar(251,262,251,198,"improved weights  ↑","gd",0,1);
+  s+=`<g><rect x="392" y="86" width="220" height="26" rx="8" class="pill"/><text x="502" y="103" class="big">reward = ${m.reward.length>30?m.reward.slice(0,30)+"…":m.reward}</text></g>`;
+  s+=box(360,372,536,62,[{t:"What improves",b:1},{t:m.improves,s:1}],"ghost",null,"What improves: "+m.improves);
+  s+=`<text x="120" y="404" class="note">Repeat over</text><text x="120" y="418" class="note">thousands of</text><text x="120" y="432" class="note">tasks →</text>`;
+  return wrap(s);
+}
+
+/* ---------- diagram 3: combo ---------- */
+function dCombo(m){
+  let s=frame(20,72,392,300,"INSIDE — you host (Volga)");
+  s+=box(54,116,150,64,[{t:"Episode Sandbox",b:1},{t:"reset each run",s:1}],"inside",null,"Sandbox");
+  s+=box(232,116,150,64,[{t:"Verifier",b:1},{t:m.verifier==="reuse"?"= jury":"scorer",s:1}],"reward",null,"Verifier");
+  s+=box(143,250,150,64,[{t:"Gold store",b:1},{t:m.goldSource.slice(0,20),s:1}],"gold",null,"Gold");
+  s+=ar(204,148,232,148,"","cy");s+=ar(218,250,180,180,"","gd");s+=ar(300,250,300,180,"","gd");
+
+  s+=frame(548,72,392,300,"OUTSIDE — they bring");
+  s+=box(620,116,250,64,[{t:"Policy LLM",b:1},{t:"the agent",s:1}],"outside",null,"Policy");
+  s+=box(620,250,250,64,[{t:"GRPO trainer",b:1},{t:"updates weights",s:1}],"outside",null,"Trainer");
+  s+=ar(745,180,745,250,"rollouts ↓","vi");s+=ar(640,250,640,180,"↑ improve","gd");
+
+  // interface lane
+  s+=`<text x="480" y="92" class="frame-l" text-anchor="middle" style="fill:var(--ink)">stable HTTP / MCP contract</text>`;
+  s+=ar(412,150,548,134,"reset() → obs + tools","cy",1,1);
+  s+=ar(548,210,412,210,"← action (step)","vi",1,1);
+  s+=ar(412,286,548,286,"reward 0–1 →","am",1,1);
+
+  s+=`<g><rect x="120" y="398" width="720" height="50" rx="12" class="pill" style="stroke:var(--outside)"/>
+      <text x="480" y="420" class="bx-t b" style="fill:var(--outside)">Publish to an Environments Hub</text>
+      <text x="480" y="438" class="bx-t s">any agent in the world trains on this gym — and every rollout feeds your data flywheel</text></g>`;
+  return wrap(s);
+}
+
+/* ---------- state + render ---------- */
+let mi=0, vi=0;
+const $=s=>document.querySelector(s);
+
+function renderTabs(){
+  $("#tabs").innerHTML=M.map((m,i)=>`<div class="tab ${i==mi?'on':''}" data-i="${i}"><span class="n">${i+1}.</span> ${m.name}</div>`).join("");
+  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{mi=+t.dataset.i;render();});
+}
+function render(){
+  const m=M[mi];
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",+t.dataset.i===mi));
+  document.querySelectorAll(".vbtn").forEach(b=>b.classList.toggle("on",+b.dataset.v===vi));
+  $("#mh").innerHTML=`<h2>${m.name}</h2><span class="does">${m.does}</span><span class="rw">reward · ${m.reward}</span>`;
+  const caps=["<b>① Inside Volga.</b> The blocks you add (green ADD) or reuse (amber). The agent acts in a sandbox; the verifier turns the result into a 0–1 reward.",
+    "<b>② Outside world.</b> The agent builder’s loop: run rollouts against your API, score them, compute advantage, update the model — then repeat.",
+    "<b>③ Combo.</b> A thin contract splits the work: you host the sandbox + verifier + gold; they bring the model + trainer. Publish once, the world trains."];
+  $("#cap").innerHTML=caps[vi];
+  $("#diagram").innerHTML=[dInside,dOutside,dCombo][vi](m);
+  $("#acts").innerHTML=m.actions.map(a=>`<span class="act">${a}</span>`).join("");
+  $("#fml").textContent=m.formula;
+  $("#settings").innerHTML=m.settings.map(([k,v])=>`<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
+  $("#c-res").textContent=m.research;
+  $("#c-cite").innerHTML=m.cites.map(c=>`<a class="cite" href="${c[1]}" target="_blank" rel="noopener">↗ ${c[0]}</a>`).join("");
+  $("#c-rea").textContent=m.reason;
+  $("#c-vis").textContent=m.vision;
+  $("#status").textContent="Tip: click any block in the diagram to inspect it.";
+  bindNodes();
+}
+function bindNodes(){
+  document.querySelectorAll(".node").forEach(n=>n.onclick=()=>{
+    document.querySelectorAll(".node").forEach(x=>x.classList.remove("sel"));
+    n.classList.add("sel");
+    $("#status").textContent="▸ "+n.dataset.k;
+  });
+}
+document.querySelectorAll(".vbtn").forEach(b=>b.onclick=()=>{vi=+b.dataset.v;render();});
+$("#foot").innerHTML="Build order suggestion: <b>audio-quality</b> (prove the harness) → <b>transcription</b> (gold already exists) → <b>jury</b> (calibrate the shared reward) → the rest reuse the same gateway. &nbsp; Diagrams are schematic; reward formulas are starting points to tune.";
+renderTabs();render();
+</script>
